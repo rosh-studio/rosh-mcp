@@ -81,7 +81,7 @@ KNOWN = {
     "spin", "pulse", "bounce", "opacity", "patrol", "orbit", "cycle", "label", "label_lift", "label_size",
     "press", "on_click", "door_to", "does", "rule", "wireframe", "shape", "image", "description", "credit",
     "year", "period", "category", "curated", "spacing", "setting", "sky", "ground", "strict",
-    "lived", "source", "dates", "dates_note",
+    "lived", "source", "dates", "dates_note", "stands_on",
 }
 
 
@@ -462,3 +462,16 @@ def test_a_bare_slug_means_one_of_my_rooms_and_the_list_gives_full_addresses(roo
     assert json.loads(s.rosh_room_look(slug))["room"] == ref
     listed = {w["slug"]: w for w in json.loads(s.rosh_list_rooms())["worlds"]}
     assert listed[slug]["room"] == ref
+
+
+def test_a_thing_standing_on_another_is_not_an_overlap():
+    s = importlib.import_module("rosh_mcp.server")
+    things = {"table": {"width": 3, "height": 0.8, "x": 0, "z": 0},
+              "cup": {"size": 0.3, "stands_on": "table", "y": 0.95, "x": 0, "z": 0}}
+    assert not [n for n in s._layout_notes(things, "0 2 8 -> 0 1 0") if "overlap" in n]
+
+
+def test_a_model_y_is_its_base():
+    s = importlib.import_module("rosh_mcp.server")
+    notes = s._layout_notes({"amph": {"shape": "amphora", "x": 0, "z": 0, "y": 0}}, "0 2 8 -> 0 1 0")
+    assert not [n for n in notes if "underground" in n]

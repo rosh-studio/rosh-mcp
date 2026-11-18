@@ -227,6 +227,14 @@ PLACE AND SIZE (metres; y is up; the ground is y = 0)
   plane. Models and doors use size. There is no .position or .stretch: use x,
   y, z, size, width, height and depth.)
 
+STAND THINGS ON OTHER THINGS (the room works out the height for you)
+  set kettle_1.stands_on to range_1  # its bottom on the range's top; leave y out
+  put kettle_1 on range_1            # the same, typed live
+  Several things on one support stand side by side on it, unless you give
+  their x and z. They move with the support. Use this instead of working out
+  y for anything on a table, plinth, shelf or tray. (Not .on: that means
+  switched on.)
+
 SEEING WITHOUT A SCREEN
   rosh_room_look returns layout_notes: things that overlap, things one behind
   another from where visitors stand (their signs pile up), and things outside
@@ -723,6 +731,10 @@ def _model_records() -> dict:
     return {k: v for k, v in _MODEL_RECORDS.items() if k != "_none"}
 
 
+_PLAIN_SHAPES = {"cube", "box", "block", "rectangle", "sphere", "ball", "circle", "orb", "cylinder",
+                 "cone", "pyramid", "torus", "plane", "picture"}
+
+
 def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = None) -> list[str]:
     """What a visitor would notice, worked out from positions and sizes (no rendering):
     things that overlap, things one behind another from where visitors stand (their
@@ -744,8 +756,16 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
             # Across the ground: the wider of width and depth; up: height (each falls back to size).
             across = max(_num(p.get("width"), size), _num(p.get("depth"), size), 0.1)
             tall[name] = max(_num(p.get("height"), size), 0.1)
-        # With no y a thing stands on the ground; a y is its middle.
-        bottom = _num(p.get("y")) - tall[name] / 2 if p.get("y") is not None else 0.0
+        # With no y a thing stands on the ground; a y is a plain shape's middle, but a
+        # model's base (the browser draws models from their base; P-058, 18 Nov).
+        shape = str(p.get("shape", "")).strip('"').lower()
+        model = bool(shape) and shape not in _PLAIN_SHAPES and shape != "door" and not p.get("door_to")
+        if model:
+            across = 2.0 * size   # drawn with its largest side 2 x size
+        if p.get("y") is None:
+            bottom = 0.0
+        else:
+            bottom = _num(p.get("y")) - (0 if model else tall[name] / 2)
         span[name] = (bottom, bottom + tall[name])
         placed[name] = (_num(p.get("x")), _num(p.get("z")), across, bool(p.get("label")))
 
@@ -753,13 +773,16 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
         """One stands on (or floats above) the other: no overlap, and neither hides the other
         (an object on its plinth; agent run A01-1 found these reported as clashes, 16 Nov)."""
         (a0, a1), (b0, b1) = span[a], span[b]
+        # Put there by the room (`stands_on`, P-058): one is on the other by definition.
+        if str(things[a].get("stands_on", "")).strip('"') == b or str(things[b].get("stands_on", "")).strip('"') == a:
+            return True
         return a0 >= b1 - 0.05 or b0 >= a1 - 0.05
     notes: list[str] = []
     for name, p in sorted(things.items()):
         if p.get("y") is None or name not in placed:
             continue
         y, height = _num(p.get("y")), tall[name]
-        if y < height / 2 - 0.01:
+        if span[name][0] < -0.01:   # (a model's y is its base, so only below 0 sinks it)
             notes.append(f"{name} is partly underground: y = {y:g} is the height of its middle and it is "
                          f"{height:g} tall. Remove y to stand it on the ground (forget {name}.y), "
                          f"or set y to at least {height / 2:g}.")
