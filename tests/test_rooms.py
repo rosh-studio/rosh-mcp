@@ -81,7 +81,7 @@ KNOWN = {
     "spin", "pulse", "bounce", "opacity", "patrol", "orbit", "cycle", "label", "label_lift", "label_size",
     "press", "on_click", "door_to", "does", "rule", "wireframe", "shape", "image", "description", "credit",
     "year", "period", "category", "curated", "spacing", "setting", "sky", "ground", "strict",
-    "lived", "source", "dates", "dates_note", "stands_on",
+    "lived", "source", "dates", "dates_note", "stands_on", "mount",
 }
 
 
@@ -475,3 +475,14 @@ def test_a_model_y_is_its_base():
     s = importlib.import_module("rosh_mcp.server")
     notes = s._layout_notes({"amph": {"shape": "amphora", "x": 0, "z": 0, "y": 0}}, "0 2 8 -> 0 1 0")
     assert not [n for n in notes if "underground" in n]
+
+
+def test_a_raised_thing_on_nothing_is_said_to_float_unless_posted_or_held():
+    s = importlib.import_module("rosh_mcp.server")
+    cam = "0 2 8 -> 0 1 0"
+    assert any("floats" in n for n in s._layout_notes({"panel": {"x": 0, "z": 0, "y": 1.5, "height": 1}}, cam))
+    assert not any("floats" in n for n in s._layout_notes(
+        {"panel": {"x": 0, "z": 0, "y": 1.5, "height": 1, "mount": "post"}}, cam))
+    assert not any("floats" in n for n in s._layout_notes(
+        {"towerA": {"x": -2, "z": 0, "height": 2}, "towerB": {"x": 2, "z": 0, "height": 2},
+         "deck": {"x": 0, "z": 0, "y": 2.1, "width": 5, "height": 0.2}}, cam))

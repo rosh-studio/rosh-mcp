@@ -234,6 +234,8 @@ STAND THINGS ON OTHER THINGS (the room works out the height for you)
   their x and z. They move with the support. Use this instead of working out
   y for anything on a table, plinth, shelf or tray. (Not .on: that means
   switched on.)
+  set panel_1.mount to post          # a raised sign or panel stands on a post
+                                     # down to the ground, instead of floating
 
 SEEING WITHOUT A SCREEN
   rosh_room_look returns layout_notes: things that overlap, things one behind
@@ -786,6 +788,24 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
             notes.append(f"{name} is partly underground: y = {y:g} is the height of its middle and it is "
                          f"{height:g} tall. Remove y to stand it on the ground (forget {name}.y), "
                          f"or set y to at least {height / 2:g}.")
+    # Raised with nothing under it: a sign or panel hanging in the air (the commonest
+    # problem a blind scorer saw in EXP-A03; P-058). Supported means something's top is at
+    # its bottom and their footprints meet (a deck between towers counts), or it stands on
+    # something, or it's on a post.
+    for name in sorted(placed):
+        p = things[name]
+        bottom_, _ = span[name]
+        if bottom_ <= 0.05 or str(p.get("stands_on", "")).strip('"'):
+            continue
+        if str(p.get("mount", "")).strip('"').lower() == "post":
+            continue
+        x, z, size, _ = placed[name]
+        held = any(abs(span[o][1] - bottom_) <= 0.1 and math.hypot(x - placed[o][0], z - placed[o][1])
+                   < (size + placed[o][2]) / 2 for o in placed if o != name)
+        if not held:
+            notes.append(f"{name} floats {bottom_:.1f} m above the ground with nothing under it. If it's a sign "
+                         f"or panel: set {name}.mount to post. If it sits on something: set {name}.stands_on "
+                         f"to that thing. If it should stand on the ground: forget {name}.y.")
     # Flat and close to the ground's colour: a path or a rug visitors won't see
     # (the garden run's cream path on pale grass, 16 Nov).
     ground_rgb = _colour_hex(ground) if ground else None
