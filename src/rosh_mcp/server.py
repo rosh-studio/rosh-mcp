@@ -236,6 +236,8 @@ STAND THINGS ON OTHER THINGS (the room works out the height for you)
   switched on.)
   set panel_1.mount to post          # a raised sign or panel stands on a post
                                      # down to the ground, instead of floating
+  The room writes the numbers it chose in each thing's worked_out ("x 0.4 y 1.2
+  z 0"). Leave them: they follow the support. Typing your own x, y or z wins.
 
 SEEING WITHOUT A SCREEN
   rosh_room_look returns layout_notes: things that overlap, things one behind
