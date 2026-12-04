@@ -716,7 +716,7 @@ def rosh_room_history(room: str, last: int = 50) -> str:
     }, indent=2)
 
 
-DEFAULT_CAMERA = "0 1.7 12 -> 0 1.4 0"
+DEFAULT_CAMERA = "0 1.8 20 -> 0 1.5 0"   # the browser's arrival when a room sets none (measured 4 Dec)
 
 
 def _num(value, default: float = 0.0) -> float:
