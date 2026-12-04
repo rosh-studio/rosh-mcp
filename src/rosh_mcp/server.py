@@ -798,6 +798,7 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
     placed = {}
     tall: dict = {}
     span: dict = {}   # (bottom, top) in metres
+    foot: dict = {}   # (half width along x, half depth along z) in metres
     for name, p in things.items():
         if str(p.get("visible", "true")).lower() in ("false", "no", "off", "0"):
             continue
@@ -822,6 +823,14 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
             bottom = _num(p.get("y")) - (0 if model else tall[name] / 2)
         span[name] = (bottom, bottom + tall[name])
         placed[name] = (_num(p.get("x")), _num(p.get("z")), across, bool(p.get("label")))
+        # Its footprint as a rectangle: a room never turns things, so a long thin fence is
+        # long and thin, not a circle as wide as it is long (the farmstead and playground
+        # runs, 4 Dec: every fence side "overlapped" what was inside the pen). A spinning
+        # thing sweeps a circle, and a model or a door is drawn about as wide as deep.
+        if model or p.get("door_to") or shape == "door" or _num(p.get("spin")) != 0:
+            foot[name] = (across / 2, across / 2)
+        else:
+            foot[name] = (max(_num(p.get("width"), size), 0.1) / 2, max(_num(p.get("depth"), size), 0.1) / 2)
 
     def stacked(a: str, b: str) -> bool:
         """One stands on (or floats above) the other: no overlap, and neither hides the other
@@ -901,7 +910,8 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
         ax, az, asz, _ = placed[a]
         for b in names[i + 1:]:
             bx, bz, bsz, _ = placed[b]
-            if not stacked(a, b) and math.hypot(ax - bx, az - bz) < (asz + bsz) / 2 * 0.9:
+            (aw, ad), (bw, bd) = foot[a], foot[b]
+            if not stacked(a, b) and abs(ax - bx) < (aw + bw) * 0.9 and abs(az - bz) < (ad + bd) * 0.9:
                 notes.append(f"{a} and {b} overlap (centres {math.hypot(ax - bx, az - bz):.1f} m apart, "
                              f"sizes {asz:g} and {bsz:g}).")
     cam = camera or DEFAULT_CAMERA

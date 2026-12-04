@@ -534,3 +534,18 @@ def test_room_history_tool_reads_who_what_and_why(room):
 def test_room_history_tool_reports_a_bad_room_as_an_error():
     out = json.loads(load().rosh_room_history("a/b/c"))
     assert out.get("error"), out
+
+
+def test_a_fence_round_a_pen_does_not_overlap_the_cow_inside():
+    # The farmstead and playground runs (4 Dec): long thin fence sides were measured as circles
+    # as wide as they are long, so each "overlapped" everything in the pen.
+    s = load()
+    things = {"pen_north": {"x": -5, "z": -4.5, "width": 6, "depth": 0.2, "height": 1},
+              "pen_south": {"x": -5, "z": 0.5, "width": 6, "depth": 0.2, "height": 1},
+              "pen_west": {"x": -8, "z": -2, "width": 0.2, "depth": 5, "height": 1},
+              "pen_east": {"x": -2, "z": -2, "width": 0.2, "depth": 5, "height": 1},
+              "cow_1": {"x": -5, "z": -2, "width": 0.8, "depth": 1.8, "height": 1.2}}
+    assert not any("overlap" in n for n in s._layout_notes(things, None))
+    things["cow_2"] = {"x": -5, "z": -4.3, "width": 0.8, "depth": 1.8}    # through the north fence
+    assert any(n.startswith("cow_2 and pen_north overlap") or n.startswith("pen_north and cow_2 overlap")
+               for n in s._layout_notes(things, None))
