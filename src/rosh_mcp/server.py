@@ -262,7 +262,8 @@ LOOK
   set stone_1.description to "Carved about 800 AD."   # shown when clicked
 
 MOVEMENT
-  set stone_1.spin to 1              # turns; 0 stops
+  set bench_1.turn to 45             # faces another way: degrees round the up axis
+  set stone_1.spin to 1              # keeps turning; 0 stops
   set stone_1.bounce to 1
   set stone_1.pulse to 1
 
@@ -827,7 +828,8 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
         # long and thin, not a circle as wide as it is long (the farmstead and playground
         # runs, 4 Dec: every fence side "overlapped" what was inside the pen). A spinning
         # thing sweeps a circle, and a model or a door is drawn about as wide as deep.
-        if model or p.get("door_to") or shape == "door" or _num(p.get("spin")) != 0:
+        turned = _num(p.get("turn")) % 180 != 0
+        if model or p.get("door_to") or shape == "door" or _num(p.get("spin")) != 0 or turned:
             foot[name] = (across / 2, across / 2)
         else:
             foot[name] = (max(_num(p.get("width"), size), 0.1) / 2, max(_num(p.get("depth"), size), 0.1) / 2)

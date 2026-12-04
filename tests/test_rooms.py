@@ -83,7 +83,7 @@ KNOWN = {
     "spin", "pulse", "bounce", "opacity", "patrol", "orbit", "cycle", "label", "label_lift", "label_size",
     "press", "on_click", "door_to", "does", "rule", "wireframe", "shape", "image", "description", "credit",
     "year", "period", "category", "curated", "spacing", "setting", "sky", "ground", "strict",
-    "lived", "source", "dates", "dates_note", "stands_on", "mount",
+    "lived", "source", "dates", "dates_note", "stands_on", "mount", "turn",
 }
 
 
