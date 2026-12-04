@@ -284,6 +284,10 @@ LIMITS (a value outside is REFUSED with the range; nothing is clamped)
   x and z: -500 to 500        y: -50 to 500         size, width, height, depth: 0.01 to 100
   spin, bounce, pulse: -20 to 20                     opacity: 0 to 1
   A door may only lead to a room on this site (a path like /world/rosh/blocks).
+  Your key has a level, chosen when it was made: build (3) changes only what this key
+  made; edit (5) may also save a room's code; manage (7) may change anyone's things and
+  reset; everything (9) acts as the room's owner. A refusal that says "This key can only
+  ..." is the key's level: ask its owner for a key with more, don't work round it.
   Colours: red, green, blue, yellow, orange, purple, pink, brown, black, white,
   grey, gold, silver, navy, teal, lime, coral, crimson, violet, indigo, maroon,
   olive, aqua, cyan, magenta, sapphire, lavender, turquoise, mustard, emerald,
