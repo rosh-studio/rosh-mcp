@@ -511,3 +511,22 @@ def test_a_reason_and_a_refusal_reach_the_history(room):
     assert made and made[-1]["rosh"].endswith('because "checking the record"'), rows[-3:]
     assert made[-1]["by"].startswith("agent"), made[-1]["by"]
     assert any(r["kind"] == "REFUSED" and "notacolour" in r["rosh"] for r in rows), rows[-3:]
+
+
+@live
+def test_room_history_tool_reads_who_what_and_why(room):
+    """rosh_room_history gives the agent the record: its own rows with reasons, and the refusal."""
+    s, ref, slug = room
+    s.rosh_room_do(ref, "create object bell_1\nset bell_1.color to notacolour",
+                   stop_on_refusal=False, because="history tool check")
+    out = json.loads(s.rosh_room_history(ref, last=10))
+    assert out["room"].endswith("/" + slug) and len(out["rows"]) <= 10, out
+    made = [r for r in out["rows"] if r["rosh"].startswith("create object bell_1")]
+    assert made and made[-1]["by"].startswith("agent") and 'because "history tool check"' in made[-1]["rosh"], out
+    assert any(r["kind"] == "REFUSED" and "notacolour" in r["rosh"] for r in out["rows"]), out
+    assert set(out["rows"][-1]) == {"at", "by", "kind", "rosh"}
+
+
+def test_room_history_tool_reports_a_bad_room_as_an_error():
+    out = json.loads(load().rosh_room_history("a/b/c"))
+    assert out.get("error"), out

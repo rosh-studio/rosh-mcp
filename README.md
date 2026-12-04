@@ -72,6 +72,7 @@ rooms; everything else needs `ROSH_API_KEY`.
 | `rosh_list_rooms` | List your rooms | Yes (read) |
 | `rosh_room_do` | Send Rosh lines to a live room; each confirmed or refused | Yes (world) |
 | `rosh_room_look` | Read a room as text, with layout notes | No (public rooms) |
+| `rosh_room_history` | Read a room's history: who changed what, when and why, and what was refused | No (public rooms) |
 | `rosh_set_room_code` | Replace a room's starting code | Yes (write) |
 
 A first brief to try: *"Build a small 3D room about Pictish stones for a school

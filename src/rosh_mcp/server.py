@@ -246,7 +246,7 @@ SAY WHY (the room keeps it)
   which anyone who can see the room can read (/world/<owner>/<slug>/history).
   Or give rosh_room_do a because= and it goes on every line it sends. The
   history names you as agent:<your key's name> for <owner>, and keeps the
-  lines the room refused, with its reason.
+  lines the room refused, with its reason. rosh_room_history reads it back.
 
 SEEING WITHOUT A SCREEN
   rosh_room_look returns layout_notes: things that overlap, things one behind
@@ -679,6 +679,40 @@ def rosh_room_look(room: str, names: str = "") -> str:
     if notes:
         out["layout_notes"] = notes
     return json.dumps(out, indent=2)
+
+
+@mcp.tool()
+def rosh_room_history(room: str, last: int = 50) -> str:
+    """Read a room's lasting history: who changed what, when, and why, as Rosh.
+
+    Each row has when (UTC), by (an account, `guest_xxxx`, or `agent:<key name> for
+    <owner>` for a change made with an API key), kind (CONFIRMED_ROSH, REFUSED,
+    ROOM_STARTED...) and the Rosh that was said, with its `because "..."` if one was
+    given. Refusals by people signed in and by agents are listed; guests' are only
+    counted (guest_refusals_since_restart). Works for rooms anyone can see.
+
+    Args:
+        room: "owner/slug", the room's link, or just the slug of one of your own rooms
+        last: how many of the most recent rows to return (1-500, default 50)
+    """
+    try:
+        owner, slug = _room_ref(room)
+        last = max(1, min(int(last), 500))
+        with httpx.Client(timeout=20, headers=_headers()) as client:
+            resp = client.get(f"{API_BASE}/world/{owner}/{slug}/history",
+                              params={"format": "json", "limit": last})
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception as e:  # noqa: BLE001
+        return _error(e)
+    rows = (data.get("changes") or [])[-last:]
+    return json.dumps({
+        "room": f"{owner}/{slug}",
+        "history_url": f"{API_BASE}/world/{owner}/{slug}/history",
+        "rows": [{"at": r.get("at"), "by": r.get("by"), "kind": r.get("kind"), "rosh": r.get("rosh")}
+                 for r in rows],
+        "guest_refusals_since_restart": data.get("guest_refusals_since_restart", 0),
+    }, indent=2)
 
 
 DEFAULT_CAMERA = "0 1.7 12 -> 0 1.4 0"
