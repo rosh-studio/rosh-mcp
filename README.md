@@ -16,6 +16,9 @@ the browser, and by the Unity and Unreal clients.
 2026-07-28 spec to clients that support it, and the older handshake
 (2025-11-25 and earlier) to clients that don't.
 
+**History (0.4.1).** `rosh_room_history` reads a room's record back: who changed
+what, when and why, and what the room refused.
+
 ## What is Rosh?
 
 Rosh lets you write programs in plain English:
