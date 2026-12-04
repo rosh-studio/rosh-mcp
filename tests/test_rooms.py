@@ -11,6 +11,8 @@ import os
 import re
 import uuid
 
+import httpx
+
 import pytest
 
 BASE = os.environ.get("ROSH_TEST_BASE", "")
@@ -134,6 +136,13 @@ def test_every_guide_example_is_confirmed_and_lands(room):
     assert len(lines) >= 15
     destroys = [ln for ln in lines if ln.startswith("destroy")]
     body = [ln for ln in lines if not ln.startswith("destroy")]
+    # Some examples act on things the guide never creates (kettle_1 on range_1):
+    # make those first, so each line is tested as an agent would use it.
+    made = {ln.split()[2] for ln in body if ln.startswith("create object ")}
+    named = re.findall(r"^set (\w+)\.\w+ to (\w+)?", "\n".join(body), re.M)
+    needed = sorted({n for pair in named for n in pair
+                     if n and n not in made and re.search(r"_\d+$", n)})
+    body = [f"create object {n}" for n in needed] + body
     out = json.loads(s.rosh_room_do(ref, "\n".join(body), stop_on_refusal=False))
     refused = [r for r in out["results"] if not r["ok"]]
     assert not refused, refused
@@ -143,6 +152,7 @@ def test_every_guide_example_is_confirmed_and_lands(room):
         if not m:
             continue
         name, prop, value = m.groups()
+        value = re.sub(r'\s+because\s+"[^"]*"\s*$', '', value)
         got = things[name].get(prop)
         assert got is not None, (line, things[name])
         assert str(got).strip('"').lower() == value.strip('"').lower() or str(got) == value, (line, got)
@@ -486,3 +496,18 @@ def test_a_raised_thing_on_nothing_is_said_to_float_unless_posted_or_held():
     assert not any("floats" in n for n in s._layout_notes(
         {"towerA": {"x": -2, "z": 0, "height": 2}, "towerB": {"x": 2, "z": 0, "height": 2},
          "deck": {"x": 0, "z": 0, "y": 2.1, "width": 5, "height": 0.2}}, cam))
+
+
+@live
+def test_a_reason_and_a_refusal_reach_the_history(room):
+    """because= goes with each line; the history names the agent and keeps the refusal (4 Dec)."""
+    s, ref, slug = room
+    out = json.loads(s.rosh_room_do(ref, "create object well_1\nset well_1.color to notacolour",
+                                    stop_on_refusal=False, because="checking the record"))
+    assert out["confirmed"] == 1 and out["refused"] == 1, out
+    owner, _ = s._room_ref(ref)
+    rows = httpx.get(f"{BASE}/world/{owner}/{slug}/history?format=json").json()["changes"]
+    made = [r for r in rows if r["rosh"].startswith("create object well_1")]
+    assert made and made[-1]["rosh"].endswith('because "checking the record"'), rows[-3:]
+    assert made[-1]["by"].startswith("agent"), made[-1]["by"]
+    assert any(r["kind"] == "REFUSED" and "notacolour" in r["rosh"] for r in rows), rows[-3:]

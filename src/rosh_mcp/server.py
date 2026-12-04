@@ -15,6 +15,7 @@ Environment variables:
 import contextlib
 import json
 import os
+import re
 from typing import Optional
 
 import httpx
@@ -238,6 +239,14 @@ STAND THINGS ON OTHER THINGS (the room works out the height for you)
                                      # down to the ground, instead of floating
   The room writes the numbers it chose in each thing's worked_out ("x 0.4 y 1.2
   z 0"). Leave them: they follow the support. Typing your own x, y or z wins.
+
+SAY WHY (the room keeps it)
+  set stone_1.color to grey because "the brief asks for weathered stone"
+  A closing because "..." on any change is kept with it in the room's history,
+  which anyone who can see the room can read (/world/<owner>/<slug>/history).
+  Or give rosh_room_do a because= and it goes on every line it sends. The
+  history names you as agent:<your key's name> for <owner>, and keeps the
+  lines the room refused, with its reason.
 
 SEEING WITHOUT A SCREEN
   rosh_room_look returns layout_notes: things that overlap, things one behind
@@ -558,7 +567,7 @@ def rosh_delete_room(slug: str) -> str:
 
 
 @mcp.tool()
-def rosh_room_do(room: str, rosh: str, stop_on_refusal: bool = True) -> str:
+def rosh_room_do(room: str, rosh: str, stop_on_refusal: bool = True, because: str = "") -> str:
     """Send Rosh lines to a live room and report what each one did.
 
     Each line is checked by the room and either CONFIRMED (with the things it created,
@@ -570,9 +579,15 @@ def rosh_room_do(room: str, rosh: str, stop_on_refusal: bool = True) -> str:
         room: "owner/slug", the room's link, or just the slug of one of your own rooms
         rosh: one or more Rosh lines, one per line (blank lines and # comments are skipped)
         stop_on_refusal: stop at the first refused line (default true)
+        because: why you're making these changes; kept with each line in the room's
+            history (a line's own closing because "..." wins)
     """
     lines = [ln.strip() for ln in rosh.splitlines()]
     lines = [ln for ln in lines if ln and not ln.startswith("#")]
+    reason = " ".join(because.split()).replace('"', "'")[:300]
+    if reason:
+        lines = [ln if re.search(r'because\s+"[^"]*"\s*$', ln) else f'{ln} because "{reason}"'
+                 for ln in lines]
     if not lines:
         return json.dumps({"error": True, "detail": "No Rosh lines to send."})
     results = []
