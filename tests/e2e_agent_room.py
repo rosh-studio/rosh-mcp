@@ -16,7 +16,7 @@ lines = "\n".join([
     "create object stone_1", "set stone_1.color to grey", "set stone_1.stands_on to hut_1",
     "set tree_1.color to notacolour",   # should be refused
 ])
-out = json.loads(s.rosh_room_do(slug, lines, stop_on_refusal=False))
+out = json.loads(s.rosh_room_do(slug, lines, stop_on_refusal=False, because="e2e: an agent builds a hut, a tree and a stone"))
 print("confirmed:", out.get("confirmed"), "refused:", [(r["line"], r.get("message")) for r in out["results"] if not r["ok"]])
 owner, _ = s._room_ref(slug)
 info = s._api("GET", f"/api/v1/world/{owner}/{slug}")
