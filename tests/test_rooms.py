@@ -450,6 +450,10 @@ def test_a_sign_on_a_plinth_that_something_stands_on_is_noted():
               "coal_range": {"x": 0, "z": 0, "y": 1.6, "height": 1.2, "width": 0.9}}
     notes = " | ".join(s._layout_notes(things, "0 1.8 9 -> 0 1 0"))
     assert "plinth_3's sign floats where coal_range stands" in notes
+    assert "set plinth_3.label_lift to 1.6" in notes
+    things["plinth_3"]["label_lift"] = 1.6      # following the advice clears the note (4 Dec)
+    assert not any("floats where" in n for n in s._layout_notes(things, "0 1.8 9 -> 0 1 0"))
+    del things["plinth_3"]["label_lift"]
     things["coal_range"]["label"] = "Coal range"
     del things["plinth_3"]["label"]
     assert not any("floats where" in n for n in s._layout_notes(things, "0 1.8 9 -> 0 1 0"))

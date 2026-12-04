@@ -886,10 +886,14 @@ def _layout_notes(things: dict, camera: Optional[str], ground: Optional[str] = N
                 continue
             hx, hz, hsz, _ = placed[high]
             on_top = 0 <= span[high][0] - span[low][1] <= 0.3
-            if on_top and math.hypot(lx - hx, lz - hz) < (lsz + hsz) / 2:
+            lift = span[high][1] - span[low][1] + 0.4
+            # Already raised that far (the farmstead run, 4 Dec: it followed this advice
+            # and the note stayed).
+            raised = _num(things.get(low, {}).get("label_lift"), 0.0) >= lift - 0.05
+            if on_top and not raised and math.hypot(lx - hx, lz - hz) < (lsz + hsz) / 2:
                 notes.append(f"{low}'s sign floats where {high} stands, so it covers {high}. Put the sign on "
                              f"{high} instead (forget {low}.label), or raise it: set {low}.label_lift to "
-                             f"{span[high][1] - span[low][1] + 0.4:.1f}.")
+                             f"{lift:.1f}.")
                 break
     names = sorted(placed)
     for i, a in enumerate(names):
