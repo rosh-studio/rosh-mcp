@@ -12,6 +12,10 @@ that overlap, things hidden behind others from where visitors stand, things
 underground). The agent never needs a screen. The same room is drawn live by
 the browser, and by the Unity and Unreal clients.
 
+**MCP SDK 2 (0.4.0).** Built on the MCP Python SDK 2. It speaks the
+2026-07-28 spec to clients that support it, and the older handshake
+(2025-11-25 and earlier) to clients that don't.
+
 ## What is Rosh?
 
 Rosh lets you write programs in plain English:

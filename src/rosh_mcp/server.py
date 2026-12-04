@@ -19,9 +19,9 @@ import re
 from typing import Optional
 
 import httpx
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
-mcp = FastMCP("Rosh")
+mcp = MCPServer("Rosh")
 
 # ── Config ──
 
@@ -31,7 +31,7 @@ API_KEY = os.environ.get("ROSH_API_KEY", "")
 
 def _headers() -> dict[str, str]:
     h = {
-        "User-Agent": "RoshMCP/0.3",
+        "User-Agent": "RoshMCP/0.4",
         "Content-Type": "application/json",
     }
     if API_KEY:
@@ -371,7 +371,7 @@ def _room_socket(room: str):
     # relayed server, keep the address this client was given.
     base = API_BASE.replace("https://", "wss://").replace("http://", "ws://")
     ws_url = base + ws_url[ws_url.index("/ws/"):]
-    headers = {"User-Agent": "RoshMCP/0.3"}
+    headers = {"User-Agent": "RoshMCP/0.4"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
     with connect(ws_url, additional_headers=headers, open_timeout=20, max_size=32 * 1024 * 1024) as ws:
@@ -704,7 +704,7 @@ def _colour_hex(word) -> Optional[tuple[int, int, int]]:
         return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
     if not _COLOUR_HEX:
         try:
-            with httpx.Client(timeout=10, headers={"User-Agent": "RoshMCP/0.3"}) as client:
+            with httpx.Client(timeout=10, headers={"User-Agent": "RoshMCP/0.4"}) as client:
                 js = client.get(f"{API_BASE}/static/js/rosh-colors.js").text
             table = js[js.index("const COLOR_MAP = {"):js.index("};", js.index("const COLOR_MAP = {"))]
             _COLOUR_HEX.update({n: h for n, h in re.findall(r"^\s+([a-z]+):\s*0x([0-9a-f]{6})", table, re.M)})
@@ -734,7 +734,7 @@ def _model_records() -> dict:
     if _MODEL_RECORDS:
         return {k: v for k, v in _MODEL_RECORDS.items() if k != "_none"}
     try:
-        with httpx.Client(timeout=10, headers={"User-Agent": "RoshMCP/0.3"}) as client:
+        with httpx.Client(timeout=10, headers={"User-Agent": "RoshMCP/0.4"}) as client:
             js = client.get(f"{API_BASE}/static/js/rosh-museum-objects.js").text
         body = js[js.index("const KNOWN_OBJECTS = {"):]
         for name, block in re.findall(r"^    ([a-z_][a-z0-9_]*): \{(.*?)^    \},", body, re.M | re.S):
@@ -907,7 +907,7 @@ def _room_look_lines(owner: str, slug: str) -> dict:
     import re
 
     try:
-        with httpx.Client(timeout=20, headers={"User-Agent": "RoshMCP/0.3"}) as client:
+        with httpx.Client(timeout=20, headers={"User-Agent": "RoshMCP/0.4"}) as client:
             page = client.get(f"{API_BASE}/world/{owner}/{slug}").text
         m = re.search(r'const spaceCode = ("(?:[^"\\]|\\.)*")', page)
         code = json.loads(m.group(1)) if m else ""
