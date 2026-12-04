@@ -685,8 +685,9 @@ def rosh_room_look(room: str, names: str = "") -> str:
 def rosh_room_history(room: str, last: int = 50) -> str:
     """Read a room's lasting history: who changed what, when, and why, as Rosh.
 
-    Each row has when (UTC), by (an account, `guest_xxxx`, or `agent:<key name> for
-    <owner>` for a change made with an API key), kind (CONFIRMED_ROSH, REFUSED,
+    Each row has when (UTC), by (an account, `guest_xxxx`, `agent:<key name> for <owner>`
+    for a change made with an API key, or `terminal:<key name> for <owner>` from the
+    terminal client), kind (CONFIRMED_ROSH, REFUSED,
     ROOM_STARTED...) and the Rosh that was said, with its `because "..."` if one was
     given. Refusals by people signed in and by agents are listed; guests' are only
     counted (guest_refusals_since_restart). Works for rooms anyone can see.
