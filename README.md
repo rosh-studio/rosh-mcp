@@ -19,6 +19,11 @@ the browser, and by the Unity and Unreal clients.
 **History (0.4.1).** `rosh_room_history` reads a room's record back: who changed
 what, when and why, and what the room refused.
 
+**Key levels (0.4.2).** A rosh.cloud key now has a level, and new keys start at
+**Build**: an agent can make things and change what it made, but not what you or the
+room made, and it can't save a room's code. Choose **Everything** when you make the key
+if the agent should do that too. A refusal says when the key's level was the limit.
+
 ## What is Rosh?
 
 Rosh lets you write programs in plain English:
