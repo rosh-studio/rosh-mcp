@@ -364,6 +364,11 @@ def _room_ref(room: str) -> tuple[str, str]:
     return parts[0].lstrip("@"), parts[1]
 
 
+# What this agent carries, per room: the signed note the room sends with each POCKET
+# message, sent back on the next connect, since every call opens a new socket (P-059).
+_CARRY_NOTES: dict[str, str] = {}
+
+
 @contextlib.contextmanager
 def _room_socket(room: str):
     """The room's live socket, opened with the API key: yields (socket, room info, CONNECTED message)."""
@@ -376,6 +381,10 @@ def _room_socket(room: str):
     # relayed server, keep the address this client was given.
     base = API_BASE.replace("https://", "wss://").replace("http://", "ws://")
     ws_url = base + ws_url[ws_url.index("/ws/"):]
+    note = _CARRY_NOTES.get(f"{owner}/{slug}")
+    if note:
+        from urllib.parse import quote
+        ws_url += ("&" if "?" in ws_url else "?") + "carry_note=" + quote(note)
     headers = {"User-Agent": "RoshMCP/0.4"}
     if API_KEY:
         headers["Authorization"] = f"Bearer {API_KEY}"
@@ -387,8 +396,11 @@ def _room_socket(room: str):
         yield ws, info, message
 
 
-def _await_answer(ws, request_id: str, timeout: float = 20.0) -> tuple[dict | None, list[str]]:
-    """Read until the room confirms or refuses this request; collect anything it says."""
+def _await_answer(ws, request_id: str, timeout: float = 20.0, room_key: str = "",
+                  pocket: dict | None = None) -> tuple[dict | None, list[str]]:
+    """Read until the room confirms or refuses this request; collect anything it says.
+    A POCKET message (something carried) keeps its note for the next connect to `room_key`,
+    and what's carried goes in `pocket["carrying"]`."""
     import time
 
     said: list[str] = []
@@ -404,6 +416,11 @@ def _await_answer(ws, request_id: str, timeout: float = 20.0) -> tuple[dict | No
         if message.get("request_id") != request_id:
             continue
         kind = message.get("type")
+        if kind == "CONFIRMED_ROSH" and message.get("by_rule") and message.get("by"):
+            said += _trailing_says(ws, message["by"], lambda m: _keep_pocket(m, room_key, pocket))
+        if kind == "POCKET":
+            _keep_pocket(message, room_key, pocket)
+            continue
         if kind in ("SAY", "NOTE"):
             text = message.get("text") or message.get("message")
             if text:
@@ -411,6 +428,35 @@ def _await_answer(ws, request_id: str, timeout: float = 20.0) -> tuple[dict | No
             continue
         if kind in ("CONFIRMED_ROSH", "REJECTED"):
             return message, said
+
+
+def _keep_pocket(message: dict, room_key: str, pocket: dict | None) -> None:
+    if room_key and isinstance(message.get("carry_note"), str):
+        _CARRY_NOTES[room_key] = message["carry_note"]
+    if pocket is not None:
+        pocket["carrying"] = message.get("carrying")
+
+
+def _trailing_says(ws, by: str, on_pocket=None, wait: float = 0.4) -> list[str]:
+    """What a rule said for this line: the room says it to everyone, just after it confirms
+    the line, with no request id, so take the SAYs from the same `by` that come straight after
+    (a custom action's `say`, P-066 job 2). Only after a line a rule ran (`by_rule`), so a long
+    build doesn't wait on every line. Anything else read here is skipped, as before."""
+    import time
+
+    said: list[str] = []
+    end = time.monotonic() + wait
+    while (left := end - time.monotonic()) > 0:
+        try:
+            message = json.loads(ws.recv(timeout=left))
+        except TimeoutError:
+            break
+        if message.get("type") == "SAY" and message.get("by") == by and message.get("text"):
+            said.append(message["text"])
+            end = time.monotonic() + wait
+        elif message.get("type") == "POCKET" and on_pocket:
+            on_pocket(message)
+    return said
 
 
 def _brief_answer(line: str, answer: dict | None, said: list[str]) -> dict:
@@ -428,10 +474,14 @@ def _brief_answer(line: str, answer: dict | None, said: list[str]) -> dict:
                 out[key] = sorted(delta[key])
         if delta.get("deleted"):
             out["deleted"] = sorted(delta["deleted"])
-        if not any(k in out for k in ("created", "updated", "deleted")) and "inspection" not in answer:
+        if not any(k in out for k in ("created", "updated", "deleted")) and "inspection" not in answer \
+                and "actions" not in answer:
             out["note"] = "Confirmed, but nothing in the room changed."
         if "inspection" in answer:
             out["inspection"] = answer["inspection"]
+        if "actions" in answer:   # a thing's menu (P-066): what a click on it offers
+            out["thing"] = answer.get("thing")
+            out["actions"] = answer["actions"]
         for key in ("message", "note", "warning"):
             if answer.get(key) and key not in out:
                 out[key] = answer[key]
@@ -602,8 +652,13 @@ def rosh_room_do(room: str, rosh: str, stop_on_refusal: bool = True, because: st
             for i, line in enumerate(lines):
                 request_id = f"mcp-{os.getpid()}-{i}"
                 ws.send(json.dumps({"type": "ROSH_COMMAND", "command": line, "request_id": request_id}))
-                answer, said = _await_answer(ws, request_id)
+                pocket: dict = {}
+                answer, said = _await_answer(ws, request_id, room_key=f"{info.get('owner')}/{info.get('slug')}",
+                                             pocket=pocket)
                 results.append(_brief_answer(line, answer, said))
+                if "carrying" in pocket:
+                    results[-1]["carrying"] = pocket["carrying"]
+                    results[-1].pop("note", None)   # what you carry changed, though the room didn't
                 if stop_on_refusal and not results[-1]["ok"]:
                     break
     except Exception as e:  # noqa: BLE001
@@ -622,6 +677,70 @@ def rosh_room_do(room: str, rosh: str, stop_on_refusal: bool = True, because: st
                "confirmed": done, "refused": len(results) - done,
                "not_sent": len(lines) - len(results), "results": results}
     return json.dumps(summary, indent=2)
+
+
+def _room_send_one(room: str, line: str, message: dict) -> str:
+    """Send one message to a live room and report it as rosh_room_do reports a line."""
+    info: dict = {}
+    try:
+        with _room_socket(room) as (ws, info, _):
+            request_id = f"mcp-{os.getpid()}-one"
+            ws.send(json.dumps({**message, "type": "ROSH_COMMAND", "request_id": request_id}))
+            pocket: dict = {}
+            answer, said = _await_answer(ws, request_id, room_key=f"{info.get('owner')}/{info.get('slug')}",
+                                         pocket=pocket)
+    except Exception as e:  # noqa: BLE001
+        if getattr(getattr(e, "rcvd", None), "code", None) == 4403:
+            return json.dumps({"line": line, "ok": False, "reason": "look_only",
+                               "message": "You may only look in this room, so nothing happened."}, indent=2)
+        return _error(e)
+    out = {"room": f"{info.get('owner')}/{info.get('slug')}", **_brief_answer(line, answer, said)}
+    if "carrying" in pocket:
+        out["carrying"] = pocket["carrying"]
+        out.pop("note", None)   # what you carry changed, though the room didn't
+    return json.dumps(out, indent=2)
+
+
+@mcp.tool()
+def rosh_actions(room: str, thing: str) -> str:
+    """What you can do with one thing in a live room: the same menu a visitor sees
+    as buttons on its card (Look, Take, Enter code, Use <item>, the room's own like Knock).
+
+    Each entry has `action`, `label`, and `sends` (the Rosh line it stands for); some
+    have `item` (Use) or `input` (a code to type). Do one with rosh_room_action, or
+    type its `sends` line with rosh_room_do: both run the same way.
+
+    Args:
+        room: "owner/slug", the room's link, or just the slug of one of your own rooms
+        thing: the thing's name or its sign, e.g. "cabinet" or "the oak cabinet"
+    """
+    thing = " ".join(thing.split())
+    if not thing:
+        return json.dumps({"error": True, "detail": "Name a thing, like: cabinet."})
+    return _room_send_one(room, f"actions {thing}", {"command": f"actions {thing}"})
+
+
+@mcp.tool()
+def rosh_room_action(room: str, action: str, thing: str, item: str = "", input: str = "") -> str:
+    """Do one action from a thing's menu (rosh_actions), as a visitor's button does.
+
+    The room checks it against the menu as it is now and runs the Rosh line it stands
+    for, with every check a typed line gets; the answer says what it ran and what changed.
+
+    Args:
+        room: "owner/slug", the room's link, or just the slug of one of your own rooms
+        action: the menu entry's `action`, e.g. "look", "take", "answer", "use", "knock"
+        thing: the thing's name exactly as the menu gave it (`thing`), e.g. "cask_1"
+        item: for "use": the carried thing to use on it
+        input: for an action that asks for one (e.g. "answer"): what to enter
+    """
+    request: dict = {"action": action.strip(), "thing": thing.strip()}
+    if item.strip():
+        request["item"] = item.strip()
+    if input.strip():
+        request["input"] = input.strip()
+    line = f"{request['action']} {request['thing']}" + (f" (with {request['item']})" if "item" in request else "")
+    return _room_send_one(room, line, {"action": request})
 
 
 @mcp.tool()

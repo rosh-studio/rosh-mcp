@@ -62,6 +62,85 @@ def test_brief_answer_shows_what_the_room_read_the_line_as():
     assert out["ran"] == "create object stone" and out["created"] == ["stone"]
 
 
+def test_brief_answer_keeps_a_things_menu():
+    s = load()
+    menu = [{"action": "look", "label": "Look", "sends": "look at cask_1"},
+            {"action": "tap", "label": "Tap it", "sends": "tap cask_1"}]
+    out = s._brief_answer("actions cask", {"type": "CONFIRMED_ROSH", "thing": "cask_1", "actions": menu,
+                                           "message": "Cask: Look, Tap it."}, [])
+    assert out["thing"] == "cask_1" and out["actions"] == menu and "note" not in out
+
+
+class _FakeSocket:
+    """Answers each message with `reply`, then whatever is in `after` (no request id)."""
+    def __init__(self, reply, before=(), after=()):
+        self.sent, self.reply, self.before, self.after, self.queue = [], reply, list(before), list(after), []
+
+    def send(self, text):
+        self.sent.append(json.loads(text))
+        rid = self.sent[-1]["request_id"]
+        self.queue = [{**m, "request_id": rid} for m in self.before] + [{**self.reply, "request_id": rid}] \
+            + list(self.after)
+
+    def recv(self, timeout=None):
+        if not self.queue:
+            raise TimeoutError
+        return json.dumps(self.queue.pop(0))
+
+
+def _fake_room(s, monkeypatch, reply, before=(), after=()):
+    import contextlib
+    ws = _FakeSocket(reply, before, after)
+
+    @contextlib.contextmanager
+    def socket(room):
+        yield ws, {"owner": "me", "slug": "distillery"}, {}
+    monkeypatch.setattr(s, "_room_socket", socket)
+    return ws
+
+
+def test_rosh_actions_asks_the_room_for_the_menu(monkeypatch):
+    s = load()
+    ws = _fake_room(s, monkeypatch, {"type": "CONFIRMED_ROSH", "thing": "still",
+                                     "actions": [{"action": "read", "label": "Read the plaque"}]})
+    out = json.loads(s.rosh_actions("distillery", "  the   still "))
+    assert ws.sent[0]["command"] == "actions the still" and ws.sent[0]["type"] == "ROSH_COMMAND"
+    assert out["actions"][0]["action"] == "read" and out["room"] == "me/distillery"
+
+
+def test_rosh_room_action_sends_the_button_not_a_line(monkeypatch):
+    s = load()
+    ws = _fake_room(s, monkeypatch, {"type": "CONFIRMED_ROSH", "command": "use brass_key on door",
+                                     "state_delta": {"updated": ["door"]}})
+    out = json.loads(s.rosh_room_action("distillery", "use", "door", item="brass_key"))
+    assert ws.sent[0]["action"] == {"action": "use", "thing": "door", "item": "brass_key"}
+    assert "command" not in ws.sent[0]
+    assert out["ok"] and out["updated"] == ["door"]
+    json.loads(s.rosh_room_action("distillery", "answer", "cabinet", input="1887"))
+    assert ws.sent[1]["action"] == {"action": "answer", "thing": "cabinet", "input": "1887"}
+
+
+def test_what_is_carried_comes_back_on_the_next_connect(monkeypatch):
+    """Each call opens a new socket, and a pocket lives with a socket (P-059): the room's
+    signed note goes back on the next connect (P-066 job 2: the agent's key vanished)."""
+    s = load()
+    s._CARRY_NOTES.clear()
+    ws = _fake_room(s, monkeypatch, {"type": "CONFIRMED_ROSH", "command": "send click_key"},
+                    before=[{"type": "POCKET", "carrying": ["key"], "carry_note": "signed.note"}])
+    out = json.loads(s.rosh_room_action("distillery", "take", "key"))
+    assert out["carrying"] == ["key"] and "note" not in out
+    assert s._CARRY_NOTES == {"me/distillery": "signed.note"}
+
+
+def test_a_rules_say_after_the_confirmation_is_kept(monkeypatch):
+    s = load()
+    _fake_room(s, monkeypatch, {"type": "CONFIRMED_ROSH", "command": "send action_read", "by": "me1", "by_rule": True},
+               after=[{"type": "SAY", "by": "other", "text": "someone else"},
+                      {"type": "SAY", "by": "me1", "text": "The plaque reads: 1887."}])
+    out = json.loads(s.rosh_room_action("distillery", "read", "still"))
+    assert out["said"] == ["The plaque reads: 1887."]
+
+
 def test_brief_answer_refusal_and_silence():
     s = load()
     out = s._brief_answer("x", {"type": "REJECTED", "reason": "rosh_error", "message": "bad"}, [])

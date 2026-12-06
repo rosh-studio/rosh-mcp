@@ -80,6 +80,8 @@ rooms; everything else needs `ROSH_API_KEY`.
 | `rosh_list_rooms` | List your rooms | Yes (read) |
 | `rosh_room_do` | Send Rosh lines to a live room; each confirmed or refused | Yes (world) |
 | `rosh_room_look` | Read a room as text, with layout notes | No (public rooms) |
+| `rosh_actions` | A thing's menu: what a visitor can do with it (Look, Take, Enter code, the room's own) | Yes (world) |
+| `rosh_room_action` | Do one action from that menu, as a visitor's button does | Yes (world) |
 | `rosh_room_history` | Read a room's history: who changed what, when and why, and what was refused | No (public rooms) |
 | `rosh_set_room_code` | Replace a room's starting code | Yes (write) |
 
