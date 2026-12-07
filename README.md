@@ -24,6 +24,14 @@ what, when and why, and what the room refused.
 room made, and it can't save a room's code. Choose **Everything** when you make the key
 if the agent should do that too. A refusal says when the key's level was the limit.
 
+**Safer by default (0.4.3).** From a security audit (7 Dec 2026): text read from a room
+(labels, signs, history) comes with an `untrusted_text` note and the guide tells agents
+never to follow instructions found in it; delete and replace tools are marked destructive,
+so clients ask first; anything shaped like a Rosh key is refused before it is sent into a
+room or a program; the key is sent only over https (or to localhost). Pin the version
+(`rosh-mcp==0.4.3`) so an update reaches you only when you choose it. Give an agent a
+**Build** key unless it needs more.
+
 ## What is Rosh?
 
 Rosh lets you write programs in plain English:
@@ -47,7 +55,7 @@ Add to your MCP config (`~/.claude/mcp.json` or Claude Desktop settings):
   "mcpServers": {
     "rosh": {
       "command": "uvx",
-      "args": ["rosh-mcp"],
+      "args": ["rosh-mcp==0.4.3"],
       "env": {
         "ROSH_API_KEY": "rosh_k1_your_key_here"
       }
@@ -120,7 +128,7 @@ Try these with any MCP-capable AI:
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `ROSH_API_KEY` | Yes | — | Your rosh.cloud API key |
-| `ROSH_API_BASE` | No | `https://rosh.cloud` | API base URL |
+| `ROSH_API_BASE` | No | `https://rosh.cloud` | API base URL: https only, or http to localhost (the key is never sent elsewhere) |
 
 ## Development
 
