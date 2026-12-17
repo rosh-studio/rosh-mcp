@@ -105,6 +105,21 @@ def _api_safe(method: str, path: str, data: dict | None = None) -> str:
         return json.dumps({"error": True, "detail": str(e)}, indent=2)
 
 
+def _api_safe_marked(method: str, path: str) -> str:
+    """_api_safe for results that carry other people's text (a public program's title,
+    description and code): the same untrusted_text notice the room tools give."""
+    out = _api_safe(method, path)
+    try:
+        data = json.loads(out)
+    except ValueError:
+        return out
+    if isinstance(data, dict):
+        data = {"untrusted_text": UNTRUSTED, **data}
+    else:
+        data = {"untrusted_text": UNTRUSTED, "result": data}
+    return json.dumps(data, indent=2)
+
+
 # ── Tools ──
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
@@ -164,7 +179,7 @@ def rosh_publish(title: str, slug: str, code: str, target: str = "web",
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
 def rosh_list_programs() -> str:
     """List all programs owned by the authenticated user. Requires API key."""
-    return _api_safe("GET", "/api/v1/programs")
+    return _api_safe_marked("GET", "/api/v1/programs")
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
@@ -174,7 +189,7 @@ def rosh_get_program(program_id: int) -> str:
     Args:
         program_id: The numeric program ID
     """
-    return _api_safe("GET", f"/api/v1/programs/{program_id}")
+    return _api_safe_marked("GET", f"/api/v1/programs/{program_id}")
 
 
 @mcp.tool(annotations=ToolAnnotations(destructive_hint=True))
