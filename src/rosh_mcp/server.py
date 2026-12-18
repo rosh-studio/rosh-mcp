@@ -640,7 +640,8 @@ def rosh_list_rooms() -> str:
             if w.get("owner"):
                 w["room"] = f"{w['owner']}/{w['slug']}"
                 w["url"] = f"{API_BASE}/world/{w['owner']}/{w['slug']}"
-        return json.dumps(result, indent=2)
+        # A room's name can be set by a collaborator: say so beside it.
+        return json.dumps({"untrusted_text": UNTRUSTED, **result}, indent=2)
     except Exception as e:  # noqa: BLE001
         return _error(e)
 
