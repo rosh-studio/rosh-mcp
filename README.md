@@ -29,7 +29,7 @@ if the agent should do that too. A refusal says when the key's level was the lim
 never to follow instructions found in it; delete and replace tools are marked destructive,
 so clients ask first; anything shaped like a Rosh key is refused before it is sent into a
 room or a program; the key is sent only over https (or to localhost). Pin the version
-(`rosh-mcp==0.4.3`) so an update reaches you only when you choose it. Give an agent a
+(`rosh-mcp==0.4.4`) so an update reaches you only when you choose it. Give an agent a
 **Build** key unless it needs more.
 
 ## What is Rosh?
@@ -55,7 +55,7 @@ Add to your MCP config (`~/.claude/mcp.json` or Claude Desktop settings):
   "mcpServers": {
     "rosh": {
       "command": "uvx",
-      "args": ["rosh-mcp==0.4.3"],
+      "args": ["rosh-mcp==0.4.4"],
       "env": {
         "ROSH_API_KEY": "rosh_k1_your_key_here"
       }
