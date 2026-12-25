@@ -10,7 +10,7 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 authors = [
-    { name = "Rosh Studio", email = "hello@rosh.cloud" },
+    { name = "Roger Dubar", email = "hello@rosh.cloud" },
 ]
 keywords = ["mcp", "rosh", "ai", "creative-coding", "game-development", "3d"]
 classifiers = [
